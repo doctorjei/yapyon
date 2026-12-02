@@ -2,15 +2,17 @@
 
 ## Status
 
-**Version `0.6.6`** implements specification and grammar **v0.6**, including
+**Version `0.6.7`** implements specification and grammar **v0.6**, including
 merge/source composition, unfinished persistence, host-value record export,
-compact yapyon list layout, and conditional values. This version adds the reviewed
+compact yapyon list layout, and conditional values. The 0.6.6 contract adds the reviewed
 YamlPlus format/diagnostics and full-validity record predicate, resolved-AST
-profile output, and reference-only `!` cancellation. A separate standalone binding uses
+profile output, and reference-only `!` cancellation; the 0.6.7 patch preserves
+guarded-contribution boundaries in nested `Tree.merge`/`Handle.merge` edits.
+A separate standalone binding uses
 native safe PyYAML I/O and independent validation; it is not a core runtime
 dependency. The lexer, parser, resolver, loader, emitter, five serializers,
 contracts, and trees with slots share the format's merge rules. The current suite contains
-**5209 tests**, including **141 corpus cases**, with migrated profile oracles
+**5211 tests**, including **141 corpus cases**, with migrated profile oracles
 for values, diagnostics, and comment-preserving formatting. Release validation
 checks source and extracted-sdist
 suites on Python 3.11, 3.13, and 3.14, plus isolated wheel workflows. Safe-file

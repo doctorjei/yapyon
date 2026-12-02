@@ -11,6 +11,18 @@ before it needed `pip install yapyon --pre` to be seen.
 
 ## Unreleased
 
+## 0.6.7 — 2026-12-02
+
+Fix guarded-contribution boundaries in nested tree merges.
+
+### Fixed
+
+- Preserve guarded-contribution boundaries when `Tree.merge(..., at=...)` or
+  `Handle.merge` merges at a key with a possibly canceling `!` contribution
+  (§5.7). The new layer joins as its own contribution, as an authored overlay
+  does, so a cancellation removes only its own assignment instead of
+  collapsing the whole field. Reported by persona_grata against `0.6.6`.
+
 ## 0.6.6 — 2026-11-10
 
 Add reference-only propagate-Unset and the reviewed YamlPlus contracts and output

@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 
 from ._digits import REFUSE_DIGITS
 from ._keys import key_error, name_key
-from .assembly import (FillCheck, MergedMapping, merge_nodes,
+from .assembly import (FillCheck, MergedMapping, cancellable, merge_nodes,
                        project, replace_selected_slot, selected_slot)
 from .environment import STANDARD_ENV, environment
 from .lexer import AkanError, Lexer, Yakamashiwa, fold_name
@@ -180,7 +180,13 @@ class Tree:
         """Merge each layer over the value at `at` (the top by default), in
         order — later wins (SPEC §15.2). Where `at`'s last key is absent
         from its mapping, the first layer is placed there. Layers are trees
-        or handles; they are copied, never changed."""
+        or handles; they are copied, never changed.
+
+        A key with a possibly canceling contribution (§5.7) keeps its
+        contribution boundaries: the layer is added as a new contribution,
+        as an authored overlay would be, because combining the key's
+        contributions into one value first would let a cancellation remove
+        the whole field instead of only its own assignment."""
         path = tuple(at)
         for layer in layers:
             node = _own(layer)
@@ -189,8 +195,49 @@ class Tree:
                 if not isinstance(parent, Mapping) or isinstance(path[-1], int):
                     self._node(path)          # raises the natural KeyError
                 self._place(path, node)
-                continue
-            self._replace(path, merge_nodes(self._node(path, raw=True), node))
+            elif self._guarded_key(path):
+                self._merge_over_contributions(path, node)
+            else:
+                self._replace(path, merge_nodes(self._node(path, raw=True), node))
+
+    def _guarded_key(self, path: tuple) -> bool:
+        """Whether `path`'s last key has a possibly canceling contribution."""
+        if not path or not isinstance(path[-1], str):
+            return False
+        parent = self._node(path[:-1])
+        if not isinstance(parent, Mapping):
+            return False
+        step = path[-1]
+        sources = (list(parent.key_layers())
+                   if isinstance(parent, MergedMapping) and parent.layers
+                   else [parent])
+        return any(pair.key == step and cancellable(pair.value)
+                   for layer in sources for pair in layer.pairs)
+
+    def _merge_over_contributions(self, path: tuple, node: Node) -> None:
+        """Merge `node` at `path` as a new document layer, so existing
+        contributions keep their §5.7 boundaries like an authored overlay."""
+        wrapped = node
+        for depth in range(len(path) - 1, -1, -1):
+            wrapped = Mapping(node.line, node.col,
+                              [self._contributed_pair(path[:depth],
+                                                      path[depth], wrapped)])
+            wrapped.source = node.source
+        self._replace((), merge_nodes(self._root, wrapped))
+
+    def _contributed_pair(self, parent_path: tuple, step, value: Node) -> Pair:
+        """A pair for a new contribution, spelled like the field it joins."""
+        try:
+            existing = _pair(self._node(parent_path), step, parent_path)
+        except KeyError:
+            existing = None
+        named = name_key(step)
+        key = fold_name(step) if named else step
+        lexeme = (existing.lexeme if existing is not None
+                  else step if named else "")
+        pair = Pair(value.line, value.col, key, value, lexeme, named=named)
+        pair.source = value.source
+        return pair
 
     def to_source(self) -> str:
         """Write unfinished yapyon without resolving or changing this tree.

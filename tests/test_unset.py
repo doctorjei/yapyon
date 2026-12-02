@@ -5,7 +5,7 @@ import itertools
 import pytest
 
 import yapyon
-from yapyon import AkanError, loads, parse
+from yapyon import AkanError, loads, merge, parse
 from yapyon.lexer import RefError, parse_ref
 
 
@@ -144,6 +144,35 @@ def test_source_preserves_conditional_replacement_and_continuation():
     restored = parse(saved)
     restored.merge(parse('foo: {missing: [2]}'))
     assert restored.resolve() == tree.resolve() == {"foo": {"missing": [2]}, "x": [2]}
+
+
+def test_handle_merge_keeps_a_guarded_contribution_boundary():
+    tree = merge(
+        parse('harness: {config_store: {a: 1}}'),
+        parse('harness: {config_store: (missing!)}'),
+        parse('harness: {config_store: {b: 2}}'),
+    )
+    tree['harness']['config_store'].merge(parse('c: 3'))
+    wanted = {'harness': {'config_store': {'a': 1, 'b': 2, 'c': 3}}}
+    assert tree.resolve() == wanted
+    saved = tree.to_source()
+    assert loads(saved) == wanted
+    restored = parse(saved)
+    restored['harness']['config_store'].merge(parse('d: 4'))
+    assert restored.resolve() == {
+        'harness': {'config_store': {'a': 1, 'b': 2, 'c': 3, 'd': 4}}}
+
+
+def test_merge_at_a_guarded_field_keeps_surviving_contributions():
+    tree = merge(
+        parse('harness: {config_store: {a: 1}}'),
+        parse('harness: (missing!)'),
+        parse('harness: {other: 5}'),
+    )
+    tree['harness'].merge(parse('x: 1'))
+    wanted = {'harness': {'config_store': {'a': 1}, 'other': 5, 'x': 1}}
+    assert tree.resolve() == wanted
+    assert loads(tree.to_source()) == wanted
 
 
 @pytest.mark.parametrize("text", ["(foo)!", "(foo.x)!", "(1)!", '"x"!', "[1]!", "foo!!",
