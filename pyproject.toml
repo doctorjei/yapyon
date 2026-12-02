@@ -36,10 +36,11 @@ Issues = "https://github.com/doctorjei/yapyon/issues"
 # independent implementation rather than against itself. The core
 # stays stdlib-only (tomllib reads TOML but cannot write it, which
 # is why that writer is ours too).
-# kinemata is a dev tool only, pinned because its 0.x interfaces are explicitly
-# not settled: it reads this tree and never participates in producing it. See
-# kinemata.toml for what it gates.
-dev = ["pytest>=8", "PyYAML>=6", "kinemata==0.1.1"]
+# kinemata is a dev tool only, pinned against a known interface: it reads this
+# tree and never participates in producing it. See kinemata.toml for what it
+# gates and .config/kinemata/attestations.yap for the one declared-correct
+# finding.
+dev = ["pytest>=8", "PyYAML>=6", "kinemata==1.0.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
